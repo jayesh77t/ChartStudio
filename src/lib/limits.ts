@@ -1,0 +1,5 @@
+export const MAX_IMPORT_FILE_BYTES = 200 * 1024 * 1024;
+export const MAX_CLOUD_DATASET_BYTES = 100 * 1024 * 1024;
+export const MAX_CLOUD_CHUNK_BYTES = 8 * 1024 * 1024;
+export const MAX_DATASET_ROWS = 100_000;
+export const MAX_DATASET_COLUMNS = 100;

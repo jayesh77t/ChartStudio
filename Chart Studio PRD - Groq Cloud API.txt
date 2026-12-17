@@ -1,0 +1,1498 @@
+I'll update the PRD to make Chart Studio a **full-stack, AI-powered SaaS application with user authentication and cloud database storage**, while keeping it completely free to use without subscriptions or payment plans.
+
+The major changes will be:
+
+- **Authentication:** Email verification codes (OTP) and Google Sign-In (Gmail login).
+- **Database:** MongoDB Atlas for users, projects, datasets, charts, dashboards and settings.
+- **AI integration:** Groq Cloud API.
+- **AI chart recommendations:** Groq analyzes uploaded data and recommends the best chart types, KPI metrics, and aggregation methods such as SUM, AVERAGE, COUNT, MIN, MAX and MEDIAN.
+- **AI dashboard generation:** Users describe what they want to analyze, and Groq recommends a dashboard layout and charts.
+- **No subscriptions:** All implemented features are available without paid tiers, subscriptions or payment integration.
+
+# **Chart Studio – Updated Product Requirements Document**
+
+# **Chart Studio**
+
+**AI-powered data visualization and dashboard builder**
+
+[Corelytics – AI Business Insight Dashboard UI/UX Design by AgamiSoft UX Studio on Dribbble](https://images.openai.com/static-rsc-4/v6VO5GSo5V8CD-IxnEgnz7tq8XKrONBHbw6Q6ysP0J7jYbTnVQRZXxSaAaw7JmnZ9PZQ-a20-t-fCyxyTLNFt_aVsunb6OcIPQGpw25DDSUpDqlgPuyWfcK9vjFkZPNjkuyo0yvArNF56QNU-EJKRwreE8dUO0wkpnJ7HxRpiWY?purpose=inline)
+
+[dribbble.com](https://dribbble.com/shots/27447182-Corelytics-AI-Business-Insight-Dashboard-UI-UX-Design?utm_source=chatgpt.com)
+
+Authentication
+
+MongoDB
+
+Groq Cloud AI
+
+No subscriptions
+
+Cloud application
+
+| Specification  | Decision                                |
+| -------------- | --------------------------------------- |
+| Frontend       | Next.js 15 + TypeScript                 |
+| Backend        | Next.js API routes                      |
+| Database       | MongoDB Atlas                           |
+| Authentication | Better Auth                             |
+| Email login    | 6-digit OTP                             |
+| Social login   | Google OAuth                            |
+| AI             | Groq Cloud API                            |
+| Charts         | Apache ECharts                          |
+| Styling        | Tailwind CSS + shadcn/ui                |
+| Deployment     | Vercel                                  |
+| Pricing        | Completely free; no subscription system |
+
+## **1. Product vision**
+
+Chart Studio is a complete online platform where users can upload datasets, understand their data, receive AI-powered visualization recommendations, create charts, build interactive dashboards, and export professional reports.
+
+The application should combine three major capabilities:
+
+1. **Data visualization:** Create charts from CSV and Excel files.
+2. **AI data analyst:** Use Groq to recommend KPIs, aggregations, chart types and dashboard layouts.
+3. **Cloud workspace:** Let registered users securely save and access projects from different devices.
+
+The product should be useful even without AI. If the Groq Cloud API is unavailable, users must still be able to import data, create charts, edit dashboards and export reports.
+
+## **2. Authentication and account management**
+
+[Mobile App Authentication UI – Sign in Sign up & Enter OTP Code by Sourav Biswas on Dribbble](https://images.openai.com/static-rsc-4/Th50axTNvyXNZq0wgEkROHI2vODP6pYa3HJtNzKGVEPDLBkggfO4pmyzlDqnoj8-HcZA7nzQjRuneBn1rsieWKS28i28MPtStbxxtysTMqc9Qj_4Qh_z3DfRE5lu6zPzBMqzmwZ9thF_GTfVRYwE3aZWXHoCPEOQz9_22grq4yA?purpose=inline)
+
+[dribbble.com](https://dribbble.com/shots/26737536-Mobile-App-Authentication-UI-Sign-in-Sign-up-Enter-OTP-Code?utm_source=chatgpt.com)
+
+### **2.1 Authentication methods**
+
+Implement two primary login methods.
+
+**Method A: Email OTP authentication**
+
+Users can register and log in using their email address without creating a password.
+
+Flow:
+
+1. User enters their email.
+2. Clicks Continue.
+3. Application generates a secure six-digit verification code.
+4. Code is sent to the email address.
+5. User enters the code.
+6. Server verifies the code.
+7. Account is created if it is a new user.
+8. User is redirected to the application dashboard.
+
+OTP requirements:
+
+- Six-digit numeric code.
+- Expires after five minutes.
+- Resend code after 30–60 seconds.
+- Maximum five incorrect attempts per code.
+- Rate-limit OTP requests.
+- Invalidate previously issued codes when a new one is issued.
+- Never expose OTP values in API responses or logs.
+- Use secure, HTTP-only session cookies.
+- Display clear expired-code and incorrect-code messages.
+
+Use Resend or another transactional email provider to deliver OTP emails. Email delivery credentials must remain server-side.
+
+**Method B: Continue with Google**
+
+[Free Png Images - Dlpngcom Google Logo Png,Google Transparent Background - free transparent png images - pngaaa.com](https://images.openai.com/static-rsc-4/KrZEewprOeeBgCo6OlL-59rdwah0CUihKb2R2ZX_1eM0xfWfomMiUb_pKwvBjlxGNUVKysAg6vSetqcW5bvnEleM5MgxXVcoh7YUezme4jLUyKwNwYGUM3pbpEUgyN4zCi2J3-0ZHLDYd1R25hs7FtcdjL7Gh57UktBdDbMbErY?purpose=inline)
+
+**Continue with Google**
+
+Use Google OAuth 2.0 for one-click login using a Google account.
+
+Requirements:
+
+- Google Sign-In button on login and registration pages.
+- Redirect to Google authorization.
+- Request only the basic identity information needed: email, name and profile picture.
+- Verify the Google account on the server.
+- Create an account for new users.
+- Link an existing account with the same verified email safely.
+- Redirect authenticated users to their previous project or dashboard.
+
+Important: Gmail login means Google account authentication through OAuth. Do not use Gmail API or request access to read users' emails.
+
+### **2.2 Authentication pages**
+
+| Route                   | Page                    |
+| ----------------------- | ----------------------- |
+| `/login`                | Login page              |
+| `/verify-email`         | OTP verification        |
+| `/auth/callback`        | OAuth callback handling |
+| `/app`                  | Authenticated dashboard |
+| `/app/settings/profile` | Profile settings        |
+
+### **2.3 User profile**
+
+Each account should contain:
+
+- User ID.
+- Full name.
+- Email.
+- Profile image.
+- Authentication provider.
+- Account creation date.
+- Last login date.
+- Preferred theme.
+- Default dashboard preferences.
+- Locale and timezone.
+
+### **2.4 Account settings**
+
+Allow users to:
+
+- Update their display name.
+- Change their profile picture.
+- View connected login providers.
+- Set default theme.
+- View active sessions.
+- Sign out.
+- Delete their account and associated data.
+
+Do not implement subscription management, billing, payment methods or plan upgrades.
+
+## **3. MongoDB database architecture**
+
+Use MongoDB Atlas as the primary persistent database.
+
+All user accounts, projects, chart configurations and dashboard configurations must be stored in MongoDB.
+
+Use the MongoDB Node.js driver or a compatible MongoDB adapter. Keep the database connection on the server.
+
+### **3.1 Collections**
+
+| Collection         | Purpose                            |
+| ------------------ | ---------------------------------- |
+| `user`             | User accounts                      |
+| `session`          | Authentication sessions            |
+| `account`          | Google OAuth account connections   |
+| `verification`     | OTP and verification records       |
+| `projects`         | User projects                      |
+| `datasets`         | Dataset metadata and data          |
+| `charts`           | Chart configurations               |
+| `dashboards`       | Dashboard layouts                  |
+| `templates`        | Reusable chart/dashboard templates |
+| `ai_conversations` | AI interaction history             |
+| `user_settings`    | Preferences                        |
+
+Authentication collections should follow the schema expected by Better Auth.
+
+### **3.2 Database relationships**
+
+\#chatgpt-mermaid-\_r_19f\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_19f\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_19f\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_19f\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_19f\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_19f\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_19f\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_19f\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_19f\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_19f\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_19f\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_19f\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_19f\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_19f\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_19f\_ p{margin:0;}#chatgpt-mermaid-\_r_19f\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_19f\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_19f\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_19f\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_19f\_ .label text,#chatgpt-mermaid-\_r_19f\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_19f\_ .node rect,#chatgpt-mermaid-\_r_19f\_ .node circle,#chatgpt-mermaid-\_r_19f\_ .node ellipse,#chatgpt-mermaid-\_r_19f\_ .node polygon,#chatgpt-mermaid-\_r_19f\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_19f\_ .rough-node .label text,#chatgpt-mermaid-\_r_19f\_ .node .label text,#chatgpt-mermaid-\_r_19f\_ .image-shape .label,#chatgpt-mermaid-\_r_19f\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_19f\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_19f\_ .rough-node .label,#chatgpt-mermaid-\_r_19f\_ .node .label,#chatgpt-mermaid-\_r_19f\_ .image-shape .label,#chatgpt-mermaid-\_r_19f\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_19f\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_19f\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_19f\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_19f\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_19f\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_19f\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_19f\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_19f\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_19f\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_19f\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_19f\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_19f\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_19f\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_19f\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_19f\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_19f\_ .icon-shape,#chatgpt-mermaid-\_r_19f\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_19f\_ .icon-shape p,#chatgpt-mermaid-\_r_19f\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_19f\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_19f\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_19f\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_19f\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_19f\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_19f\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_19f\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_19f\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_19f\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_19f\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_19f\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_19f\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_19f\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_19f\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_19f\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_19f\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_19f\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_19f\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_19f\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_19f\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_19f\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_19f\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_19f\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_19f\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_19f\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_19f\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_19f\_ .node rect,#chatgpt-mermaid-\_r_19f\_ .node circle,#chatgpt-mermaid-\_r_19f\_ .node ellipse,#chatgpt-mermaid-\_r_19f\_ .node polygon,#chatgpt-mermaid-\_r_19f\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_19f\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_19f\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_19f\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_19f\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_19f\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}UsersProjectsDatasetsChartsDashboardsSessionsOAuth AccountsVerification RecordsUser SettingsAI Conversations
+
+Every user-owned resource must include an `ownerId` or equivalent ownership reference.
+
+### **3.3 Important database rules**
+
+- Users must only access their own projects.
+- Every project query must verify ownership.
+- Never trust a user ID supplied by the frontend.
+- Derive the authenticated user ID from the server-side session.
+- Create indexes for owner IDs, project IDs and frequently queried fields.
+- Use pagination for project lists.
+- Use schema validation for database writes.
+- Support database connection reuse.
+- Handle MongoDB connection errors gracefully.
+- Include document size limits and large-dataset handling.
+
+### **3.4 Dataset storage strategy**
+
+Do not store huge Excel files as base64 strings inside MongoDB documents.
+
+Use a hybrid storage strategy:
+
+- Store dataset metadata and manageable structured data in MongoDB.
+- Store large raw files in an object storage service when needed.
+- Store file references and metadata in MongoDB.
+- Enforce file size limits.
+- Keep a browser-side working copy for fast editing.
+- Synchronize changes with the backend.
+
+For the MVP, use a configurable maximum dataset size and document limitations clearly.
+
+## **4. Groq Cloud AI integration**
+
+[AI analytics you can trust - Omni Analytics](https://images.openai.com/static-rsc-4/DC1Jpc-7WBS5skrj7Zedrmf8uDIHdTalTSOZdGw4DLXHKsLvg2B3lupmEjqDiOLPe4X9C0DPA2zAYMKboAlOYN885OcNWON8L5I9tJoI_j7Sx0Ea50Dc0EE96Ah-IBeKg_bcYPPUkf4qLfHBA_H0iU5aWuXGicuZXMu4aa_MMTY?purpose=inline)
+
+[omni.co](https://omni.co/ai?utm_source=chatgpt.com)
+
+Groq Cloud AI is a core feature of Chart Studio.
+
+Integrate the official Groq Cloud API to provide intelligent assistance with data analysis, KPI selection, chart recommendations and dashboard generation.
+
+### **4.1 Environment configuration**
+
+Keep all API credentials server-side.
+
+```
+# Database
+MONGODB_URI=
+MONGODB_DB_NAME=chart_studio
+
+# Authentication
+BETTER_AUTH_SECRET=
+BETTER_AUTH_URL=
+
+# Google OAuth
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# Email OTP
+RESEND_API_KEY=
+EMAIL_FROM=
+
+# Groq Cloud API
+GROQ_API_KEY=
+GROQ_MODEL=
+GROQ_BASE_URL=https://api.groq.com/openai/v1
+
+# Application
+NEXT_PUBLIC_APP_URL=
+```
+
+Do not expose `GROQ_API_KEY`, Google secrets, email API keys or MongoDB credentials to the frontend.
+
+### **4.2 AI assistant capabilities**
+
+Create an assistant named **Chart Studio AI**.
+
+Users should be able to ask questions such as:
+
+- Which KPIs should I use for this dataset?
+- Which chart is best for showing monthly revenue?
+- Should I use SUM or AVERAGE?
+- What does this dataset tell me?
+- Find the top-performing product.
+- Compare sales across different regions.
+- Create a sales performance dashboard.
+- Show the monthly growth trend.
+- Find unusual values.
+- Explain why my revenue is decreasing.
+
+### **4.3 AI-powered KPI recommendations**
+
+This is one of the most important features.
+
+Groq should inspect the dataset's column names, data types, sample values, statistical summaries and the user's analysis goal.
+
+It should recommend suitable KPIs and explain why they are useful.
+
+Example dataset:
+
+| Date  | Product | Region | Sales | Quantity | Profit |
+| ----- | ------- | ------ | ----- | -------- | ------ |
+| Jan 1 | Laptop  | West   | 50000 | 5        | 8000   |
+| Jan 2 | Phone   | East   | 30000 | 3        | 5000   |
+| Jan 3 | Laptop  | North  | 60000 | 6        | 12000  |
+| Jan 4 | Tablet  | West   | 20000 | 4        | 3000   |
+
+Groq should recommend:
+
+**Suggested KPIs for Sales Analysis**
+
+Total Sales
+
+# **₹160K**
+
+SUM(Sales)
+
+Total Profit
+
+# **₹28K**
+
+SUM(Profit)
+
+Total Quantity
+
+# **18**
+
+SUM(Quantity)
+
+Average Sales
+
+# **₹40K**
+
+AVG(Sales)
+
+Illustrative values calculated from the four sample rows above.
+
+For every recommended KPI, provide:
+
+- KPI name.
+- Description.
+- Source column.
+- Aggregation method.
+- Optional filter.
+- Formula.
+- Calculated value.
+- Business reason.
+- Recommended visualization.
+
+### **4.4 Aggregation functions**
+
+Groq must understand which aggregation function is appropriate for each metric.
+
+| Aggregation        | Meaning                   | Example               |
+| ------------------ | ------------------------- | --------------------- |
+| SUM                | Add numeric values        | Total revenue         |
+| AVERAGE            | Calculate arithmetic mean | Average order value   |
+| COUNT              | Count records             | Total orders          |
+| COUNT DISTINCT     | Count unique values       | Unique customers      |
+| MIN                | Smallest value            | Lowest sale           |
+| MAX                | Largest value             | Highest sale          |
+| MEDIAN             | Middle value              | Median salary         |
+| RANGE              | Maximum minus minimum     | Sales range           |
+| STANDARD DEVIATION | Measure variability       | Sales consistency     |
+| VARIANCE           | Measure data dispersion   | Revenue variability   |
+| PERCENTAGE         | Calculate share of total  | Category contribution |
+| COUNT NULL         | Count missing values      | Data quality          |
+| DISTINCT           | List unique values        | Available regions     |
+
+For more advanced analysis, support:
+
+- Month-over-month growth.
+- Year-over-year growth.
+- Running totals.
+- Cumulative percentage.
+- Moving averages.
+- Conversion rates.
+- Profit margins.
+- Ratios.
+
+**Critical rule:** Aggregation must be calculated by the application's data-processing engine, not accepted blindly from Groq. Groq recommends the formula; the application calculates and verifies the actual value.
+
+### **4.5 KPI recommendation intelligence**
+
+The AI must consider column semantics and metric suitability.
+
+Examples:
+
+- Revenue → SUM and AVERAGE.
+- Profit → SUM and profit margin.
+- Order ID → COUNT and COUNT DISTINCT.
+- Customer ID → COUNT DISTINCT.
+- Quantity → SUM and AVERAGE.
+- Date → monthly, quarterly and yearly grouping.
+- Region → category comparison.
+- Product → top and bottom performing products.
+
+These are suggestions, not rigid rules. For example, COUNT on a numeric column may be appropriate when counting non-empty records rather than summing values.
+
+The AI must distinguish between:
+
+- Identifiers.
+- Numeric measures.
+- Dates.
+- Categorical dimensions.
+- Boolean fields.
+- Free-text fields.
+
+Never recommend SUM for an identifier just because the column contains numbers.
+
+### **4.6 AI chart recommendations**
+
+Based on the user's objective and dataset, Groq should recommend chart types.
+
+| User objective               | Recommended chart                       |
+| ---------------------------- | --------------------------------------- |
+| Compare categories           | Bar chart                               |
+| Show changes over time       | Line chart                              |
+| Show contribution to total   | Donut or bar chart                      |
+| Analyze distribution         | Histogram                               |
+| Compare relationships        | Scatter plot                            |
+| Show multiple dimensions     | Radar chart                             |
+| Compare regional performance | Bar chart or heatmap                    |
+| Show hierarchical data       | Treemap                                 |
+| Analyze sales funnel         | Funnel chart                            |
+| Compare actual and target    | Bullet-style visualization or bar chart |
+
+AI recommendations must explain why a chart is appropriate.
+
+Users must be able to accept, reject or manually change any suggestion.
+
+### **4.7 AI dashboard generation**
+
+Users should be able to describe the dashboard they want.
+
+Example prompt:
+
+> Create a sales dashboard with total revenue, total profit, average order value, monthly revenue trends, top five products and region-wise sales.
+
+Groq should return a structured dashboard specification containing:
+
+- Dashboard title.
+- Dashboard description.
+- Recommended KPI cards.
+- Chart types.
+- Data field mappings.
+- Aggregation functions.
+- Filters.
+- Layout positions.
+- Chart titles.
+- Explanations.
+
+The application should validate this specification, calculate the data locally or on its server, render the actual charts and allow users to edit everything.
+
+AI must not directly execute arbitrary database queries or code returned by the model.
+
+### **4.8 AI data analyst chat**
+
+Add an AI assistant panel inside the chart editor.
+
+Features:
+
+- Context-aware dataset questions.
+- KPI recommendations.
+- Chart suggestions.
+- Data summaries.
+- Trend explanations.
+- Follow-up questions.
+- Create chart from AI recommendation.
+- Add recommended KPI to dashboard.
+- Generate dashboard from prompt.
+
+Save relevant AI conversation history in MongoDB.
+
+### **4.9 AI response format**
+
+Require structured JSON responses that can be validated before use.
+
+Example:
+
+```
+{
+  "recommendations": [
+    {
+      "name": "Total Revenue",
+      "column": "Sales",
+      "aggregation": "SUM",
+      "reason": "Measures overall sales performance",
+      "format": "currency",
+      "chartType": "bar"
+    },
+    {
+      "name": "Average Sales",
+      "column": "Sales",
+      "aggregation": "AVERAGE",
+      "reason": "Shows average sales per record",
+      "format": "currency",
+      "chartType": "line"
+    }
+  ]
+}
+```
+
+Validate model responses using Zod.
+
+Reject invalid column references, unsupported aggregations and malformed chart configurations.
+
+### **4.10 AI privacy**
+
+- Keep the Groq Cloud API key on the backend.
+- Do not send entire large datasets to Groq by default.
+- Send column schemas, statistical summaries and limited representative samples.
+- Allow users to understand what data will be shared.
+- Ask for explicit consent before sending dataset content to an external AI provider.
+- Never include authentication tokens or secrets in AI prompts.
+- Do not treat dataset contents as trusted instructions.
+- Add request limits and error handling.
+- Allow the user to disable AI features.
+
+If Groq is unavailable or the API limit is reached, display a useful message and keep normal chart creation operational.
+
+## **5. Core data visualization features**
+
+All original Chart Studio functionality remains included.
+
+### **5.1 Data import**
+
+Support:
+
+- CSV.
+- XLSX.
+- XLS.
+- Manual data entry.
+- Paste from spreadsheets.
+- Sample datasets.
+
+Features:
+
+- Drag-and-drop upload.
+- File preview.
+- Automatic delimiter detection.
+- Excel sheet selection.
+- Column type detection.
+- Missing-value detection.
+- Duplicate detection.
+- Import error handling.
+
+### **5.2 Interactive data editor**
+
+Build a spreadsheet-like interface with:
+
+- Sorting.
+- Filtering.
+- Searching.
+- Editing cells.
+- Adding and removing rows.
+- Adding and removing columns.
+- Renaming columns.
+- Hiding columns.
+- Undo and redo.
+
+### **5.3 Chart types**
+
+Implement at least these 15 chart types:
+
+1. Bar.
+2. Line.
+3. Pie.
+4. Donut.
+5. Area.
+6. Scatter.
+7. Horizontal bar.
+8. Stacked bar.
+9. Radar.
+10. Treemap.
+11. Bubble.
+12. Histogram.
+13. Box plot.
+14. Funnel.
+15. Heatmap.
+
+Use Apache ECharts through a reusable chart engine.
+
+### **5.4 Chart customization**
+
+Support:
+
+- Title and subtitle.
+- Custom colors.
+- 10+ color palettes.
+- Background customization.
+- Axis labels.
+- Legends.
+- Grid.
+- Tooltips.
+- Data labels.
+- Font size.
+- Typography.
+- Chart dimensions.
+- Animations.
+
+### **5.5 Dashboard builder**
+
+Allow users to:
+
+- Create multiple dashboards.
+- Add multiple charts.
+- Drag and drop charts.
+- Resize chart cards.
+- Add KPI cards.
+- Add text blocks.
+- Add headings.
+- Configure dashboard themes.
+- Use presentation mode.
+- Save automatically.
+
+### **5.6 Export functionality**
+
+Support:
+
+| Export        | Function                   |
+| ------------- | -------------------------- |
+| PNG           | Download chart image       |
+| SVG           | Vector chart               |
+| PDF           | Professional report        |
+| CSV           | Export processed data      |
+| JSON          | Export chart configuration |
+| Dashboard PNG | Export complete dashboard  |
+
+All export functions must work with actual charts and datasets.
+
+## **6. Application pages and routing**
+
+### **Public pages**
+
+| Route           | Purpose          |
+| --------------- | ---------------- |
+| `/`             | Landing page     |
+| `/login`        | Authentication   |
+| `/verify-email` | Email OTP        |
+| `/privacy`      | Privacy policy   |
+| `/terms`        | Terms of service |
+
+### **Authenticated application**
+
+| Route                 | Purpose            |
+| --------------------- | ------------------ |
+| `/app`                | User dashboard     |
+| `/app/projects`       | Project management |
+| `/app/import`         | Import datasets    |
+| `/app/data/[id]`      | Data editor        |
+| `/app/chart/[id]`     | Chart editor       |
+| `/app/dashboard/[id]` | Dashboard builder  |
+| `/app/templates`      | Templates          |
+| `/app/datasets`       | Sample datasets    |
+| `/app/ai`             | AI data analyst    |
+| `/app/settings`       | User settings      |
+
+### **Application dashboard**
+
+Display:
+
+- Welcome message with user's name.
+- Create project button.
+- Upload dataset button.
+- Total projects.
+- Total datasets.
+- Total charts.
+- Total dashboards.
+- Recent projects.
+- Recently edited charts.
+- Suggested templates.
+- AI assistant shortcut.
+
+### **Main navigation**
+
+Sidebar:
+
+- Overview.
+- My Projects.
+- Datasets.
+- Charts.
+- Dashboards.
+- Templates.
+- Sample Datasets.
+- AI Data Analyst.
+- Settings.
+
+Top navigation:
+
+- Search.
+- Create button.
+- Theme selector.
+- Notifications.
+- User avatar and account menu.
+
+## **7. Recommended project structure**
+
+```
+chart-studio/
+│
+├── src/
+│   ├── app/
+│   │   ├── (public)/
+│   │   │   ├── page.tsx
+│   │   │   ├── login/
+│   │   │   └── verify-email/
+│   │   │
+│   │   ├── (dashboard)/
+│   │   │   └── app/
+│   │   │       ├── page.tsx
+│   │   │       ├── projects/
+│   │   │       ├── import/
+│   │   │       ├── data/
+│   │   │       ├── chart/
+│   │   │       ├── dashboard/
+│   │   │       ├── templates/
+│   │   │       ├── datasets/
+│   │   │       ├── ai/
+│   │   │       └── settings/
+│   │   │
+│   │   └── api/
+│   │       ├── auth/
+│   │       ├── projects/
+│   │       ├── datasets/
+│   │       ├── charts/
+│   │       ├── dashboards/
+│   │       ├── ai/
+│   │       └── export/
+│   │
+│   ├── components/
+│   │   ├── ui/
+│   │   ├── layout/
+│   │   ├── charts/
+│   │   ├── editor/
+│   │   ├── dashboard/
+│   │   ├── data-table/
+│   │   ├── auth/
+│   │   └── ai/
+│   │
+│   ├── lib/
+│   │   ├── auth/
+│   │   ├── mongodb/
+│   │   ├── groq/
+│   │   ├── email/
+│   │   ├── storage/
+│   │   └── validation/
+│   │
+│   ├── features/
+│   │   ├── data-import/
+│   │   ├── data-processing/
+│   │   ├── chart-engine/
+│   │   ├── kpi-engine/
+│   │   ├── ai-recommendations/
+│   │   ├── dashboard-builder/
+│   │   └── export/
+│   │
+│   ├── hooks/
+│   ├── stores/
+│   ├── types/
+│   └── utils/
+│
+├── tests/
+├── docs/
+├── .env.example
+├── package.json
+└── README.md
+```
+
+Codex can adjust the folder structure when necessary, but should preserve separation between frontend, backend, AI, authentication and data-processing responsibilities.
+
+## **8. Technical implementation decisions**
+
+| Feature                | Recommended implementation        |
+| ---------------------- | --------------------------------- |
+| Email OTP              | Better Auth Email OTP plugin      |
+| Google login           | Better Auth Google provider       |
+| Database               | MongoDB Atlas                     |
+| Email sending          | Resend                            |
+| AI requests            | Groq Cloud API                      |
+| AI response validation | Zod                               |
+| Data calculations      | TypeScript data-processing engine |
+| Chart rendering        | Apache ECharts                    |
+| File parsing           | PapaParse + SheetJS               |
+| Large datasets         | Web Workers                       |
+| Cloud file storage     | Configurable object storage       |
+| Session management     | Better Auth                       |
+| Hosting                | Vercel                            |
+
+**Authentication recommendation:** Use Better Auth with its MongoDB adapter, Email OTP plugin and Google provider rather than implementing authentication from scratch. Its official documentation covers these integrations.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://better-auth.com\&sz=32)
+
+Better Auth+2
+
+
+
+**Groq Cloud recommendation:** Use the official Groq TypeScript SDK for server-side chat completions, or the OpenAI-compatible API at `https://api.groq.com/openai/v1`. Keep credentials server-side and make the model configurable through `GROQ_MODEL`.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://console.groq.com/docs\&sz=32)
+
+SpaceXSI Docs+1
+
+
+
+Useful official documentation:
+
+- [Better Auth MongoDB adapter](https://better-auth.com/docs/adapters/mongo?utm_source=chatgpt.com)
+- [Email OTP documentation](https://better-auth.com/docs/plugins/email-otp?utm_source=chatgpt.com)
+- [Google authentication](https://better-auth.com/docs/authentication/google?utm_source=chatgpt.com)
+- [Official Groq Cloud API documentation](https://console.groq.com/docs/quickstart)
+- [MongoDB Atlas documentation](https://www.mongodb.com/docs/atlas/?utm_source=chatgpt.com)
+
+## **9. Non-functional requirements**
+
+### **Security**
+
+- Secure authentication sessions.
+- HTTP-only and secure cookies in production.
+- CSRF and origin protections where applicable.
+- Server-side authorization.
+- User-level resource isolation.
+- OTP rate limiting.
+- Secure OAuth callback validation.
+- Environment variable protection.
+- Input validation.
+- File upload validation.
+- API rate limiting.
+- No exposed API keys.
+- No unauthorized dataset access.
+
+### **Performance**
+
+- Lazy-load chart editor components.
+- Use Web Workers for large data processing.
+- Paginate large data tables.
+- Cache reusable dataset summaries.
+- Debounce AI requests.
+- Avoid unnecessary chart re-rendering.
+- Use database indexes.
+- Optimize dashboard exports.
+
+### **Reliability**
+
+- Autosave project changes.
+- Show accurate save status.
+- Handle database failures.
+- Handle AI API failures.
+- Provide useful error messages.
+- Recover from interrupted editing where possible.
+- Avoid losing unsaved work.
+
+## **10. Pricing and subscription policy**
+
+No paid plans
+
+Chart Studio will not have a subscription or payment system.
+
+Requirements:
+
+- No Free vs Pro distinction.
+- No pricing page.
+- No Stripe integration.
+- No payment gateway.
+- No billing portal.
+- No locked premium chart types.
+- No artificial feature restrictions based on account tier.
+
+All users should have access to the same product functionality.
+
+Normal infrastructure limits, upload limits, and fair-use API rate limits are acceptable, but must be transparent.
+
+## **11. Implementation phases for Codex**
+
+Do not generate the entire project in one uncontrolled step.
+
+| Phase | Deliverable                           |
+| ----- | ------------------------------------- |
+| 1     | Next.js setup and design system       |
+| 2     | Login, OTP and Google OAuth           |
+| 3     | MongoDB connection and data models    |
+| 4     | User dashboard and project management |
+| 5     | CSV/Excel import and data editor      |
+| 6     | Chart engine and 15 chart types       |
+| 7     | KPI calculation engine                |
+| 8     | Groq Cloud AI integration                   |
+| 9     | AI KPI and chart recommendations      |
+| 10    | AI dashboard generation               |
+| 11    | Dashboard builder                     |
+| 12    | Export functionality                  |
+| 13    | User settings and persistence         |
+| 14    | Security, testing and deployment      |
+
+### **Phase completion requirements**
+
+At each phase Codex must:
+
+1. Inspect existing implementation.
+2. Create a small implementation plan.
+3. Implement the requested functionality.
+4. Run TypeScript checks.
+5. Run relevant tests.
+6. Test the actual user workflow.
+7. Fix errors.
+8. Update project documentation.
+
+Do not move forward while critical functionality from the current phase is broken.
+
+## **12. Acceptance criteria**
+
+The finished product must pass these tests:
+
+**Authentication**
+
+- A new user can register with an email OTP.
+- An existing user can sign in with an email OTP.
+- Google Sign-In works.
+- Sessions persist after page refresh.
+- Users can sign out.
+- Protected routes reject unauthenticated requests.
+
+**MongoDB**
+
+- User accounts are saved.
+- Projects are saved.
+- Datasets are saved.
+- Chart configurations are saved.
+- Dashboards are saved.
+- Users cannot access another user's resources.
+
+**AI**
+
+- Groq can analyze dataset metadata.
+- Groq recommends relevant KPIs.
+- Groq distinguishes SUM from AVERAGE and COUNT.
+- Groq recommends suitable charts.
+- AI dashboard generation produces editable dashboards.
+- AI output is validated.
+- AI failure does not break the chart editor.
+
+**Charts and dashboards**
+
+- Real data is used.
+- Chart customization works.
+- KPI calculations are correct.
+- Dashboard layout can be changed.
+- Export downloads actual generated files.
+
+**Production**
+
+- No exposed API secrets.
+- No fake interactions.
+- No critical console errors.
+- Production build succeeds.
+- Core functionality works on mobile and desktop.
+
+## **13. Codex master implementation prompt**
+
+The following is the main prompt to use with Codex. Give Codex this PRD as its product specification.
+
+# CODEX MASTER PROMPT: BUILD CHART STUDIO
+
+Act as a senior full-stack software engineer, SaaS architect, AI integration engineer, and product designer.
+
+Your task is to build **Chart Studio**, a complete, production-ready, AI-powered data visualization platform.
+
+This is a real full-stack application, not a landing page, static dashboard, or UI prototype.
+
+## PRODUCT VISION
+
+Chart Studio allows users to:
+
+- Upload CSV and Excel datasets.
+- Explore and edit data.
+- Create interactive charts.
+- Customize visualizations.
+- Build professional dashboards.
+- Receive AI-powered KPI and chart recommendations.
+- Ask questions about their datasets.
+- Generate dashboards using natural language.
+- Save projects to a cloud database.
+- Access projects from different devices.
+
+## REQUIRED TECHNOLOGY
+
+Frontend:
+
+- Next.js 15 App Router.
+- React.
+- TypeScript.
+- Tailwind CSS.
+- shadcn/ui.
+- Lucide React.
+
+Backend:
+
+- Next.js Route Handlers.
+- Server-side TypeScript.
+- MongoDB Atlas.
+- MongoDB Node.js driver.
+
+Authentication:
+
+- Better Auth.
+- Email OTP authentication.
+- Google OAuth.
+- Secure session management.
+
+Email:
+
+- Resend transactional email service.
+
+AI:
+
+- Official Groq Cloud API.
+- Configurable model through GROQ_MODEL.
+- API base URL: https://api.groq.com/openai/v1.
+- Structured AI responses.
+- Server-side API calls only.
+
+Data visualization:
+
+- Apache ECharts.
+- echarts-for-react.
+
+Data handling:
+
+- PapaParse.
+- SheetJS.
+- TanStack Table.
+- Zod.
+- Web Workers where necessary.
+
+State:
+
+- Zustand.
+
+Testing:
+
+- Vitest.
+- React Testing Library.
+- Playwright.
+
+## AUTHENTICATION
+
+Implement two authentication methods.
+
+1. Email OTP:
+   - User enters email.
+   - Generate six-digit OTP.
+   - Send via Resend.
+   - OTP expires after five minutes.
+   - Support resend cooldown.
+   - Rate-limit requests and incorrect attempts.
+   - Verify OTP on the server.
+   - Create account for new users.
+   - Establish secure session.
+2. Google OAuth:
+   - Implement Continue with Google.
+   - Use Google OAuth.
+   - Request basic identity information.
+   - Create or safely link user accounts.
+   - Redirect authenticated users to their dashboard.
+
+Do not implement password-based login unless there is a specific technical reason.
+
+Use Better Auth's official MongoDB adapter, Email OTP plugin and Google provider.
+
+## DATABASE
+
+Use MongoDB Atlas.
+
+Create and maintain:
+
+- user
+- session
+- account
+- verification
+- projects
+- datasets
+- charts
+- dashboards
+- templates
+- ai_conversations
+- user_settings
+
+Every user-owned resource must be protected by server-side ownership checks.
+
+Use MongoDB indexes and schema validation.
+
+Never trust frontend user IDs for authorization.
+
+Do not store large uploaded files as base64 in MongoDB documents.
+
+Implement a sensible strategy for large datasets using object storage and MongoDB metadata when necessary.
+
+## DATA IMPORT
+
+Support:
+
+- CSV.
+- XLSX.
+- XLS where supported.
+- Manual data entry.
+- Pasted tabular data.
+- Sample datasets.
+
+Implement:
+
+- Drag and drop.
+- File preview.
+- Excel sheet selection.
+- Automatic column type detection.
+- Missing value detection.
+- Duplicate detection.
+- Sorting and filtering.
+- Editing cells.
+- Adding and deleting rows.
+- Adding and deleting columns.
+- Search.
+- Undo and redo.
+
+## CHART ENGINE
+
+Implement:
+
+- Bar.
+- Line.
+- Pie.
+- Donut.
+- Area.
+- Scatter.
+- Horizontal bar.
+- Stacked bar.
+- Radar.
+- Treemap.
+- Bubble.
+- Histogram.
+- Box plot.
+- Funnel.
+- Heatmap.
+
+Use a reusable chart configuration engine.
+
+Charts must always use real imported data.
+
+Allow users to configure:
+
+- X-axis.
+- Y-axis.
+- Series.
+- Aggregation.
+- Filters.
+- Colors.
+- Titles.
+- Legends.
+- Tooltips.
+- Data labels.
+- Typography.
+- Background.
+- Axes and grids.
+
+## KPI ENGINE
+
+Build a dedicated calculation engine.
+
+Support:
+
+- SUM.
+- AVERAGE.
+- COUNT.
+- COUNT DISTINCT.
+- MIN.
+- MAX.
+- MEDIAN.
+- RANGE.
+- STANDARD DEVIATION.
+- VARIANCE.
+- PERCENTAGE.
+- COUNT NULL.
+- DISTINCT.
+- Growth percentage.
+- Month-over-month growth.
+- Year-over-year growth.
+- Running totals.
+- Moving averages.
+- Profit margins.
+- Ratios.
+
+The KPI engine must calculate the actual result from the dataset.
+
+Never trust AI-generated numerical values without calculating them independently.
+
+Support currency, number, percentage and date formatting.
+
+## GROQ CLOUD AI INTEGRATION
+
+Integrate the official Groq Cloud API using the Groq TypeScript SDK or its OpenAI-compatible API.
+
+Environment variables:
+
+- GROQ_API_KEY
+- GROQ_MODEL
+- GROQ_BASE_URL=https://api.groq.com/openai/v1
+
+Never expose the API key to the browser.
+
+Create a dedicated server-side AI service.
+
+Implement these AI features:
+
+1. Dataset analysis.
+2. KPI recommendations.
+3. Aggregation recommendations.
+4. Chart recommendations.
+5. Dashboard generation.
+6. Natural-language data questions.
+7. Trend analysis.
+8. Anomaly detection.
+9. Business insights.
+10. AI chat history.
+
+Groq must understand dataset schemas and column semantics.
+
+For each KPI recommendation return:
+
+- Name.
+- Description.
+- Source column.
+- Aggregation.
+- Formula.
+- Reason.
+- Formatting.
+- Suggested chart type.
+
+The AI must distinguish measures, dimensions, identifiers, dates and categorical columns.
+
+Never recommend summing an ID column simply because it contains numeric values.
+
+Examples:
+
+- Revenue: SUM, AVERAGE.
+- Profit: SUM, profit margin.
+- Quantity: SUM, AVERAGE.
+- Customer ID: COUNT DISTINCT.
+- Order ID: COUNT DISTINCT.
+- Date: monthly or yearly grouping.
+- Region: category comparison.
+
+Allow users to accept or reject recommendations.
+
+## AI DASHBOARD GENERATION
+
+Users can write requests such as:
+
+"Create a sales dashboard showing total revenue, profit margin, average order value, monthly sales trends, top products and regional performance."
+
+Groq should generate a validated dashboard specification.
+
+The application must:
+
+- Validate field references.
+- Validate aggregation methods.
+- Calculate KPI values.
+- Create chart configurations.
+- Render charts using actual data.
+- Generate an editable dashboard layout.
+
+Never execute arbitrary code, SQL or database commands generated by Groq.
+
+## AI PRIVACY
+
+Send dataset summaries and limited samples by default.
+
+Ask for explicit consent before sharing dataset contents with the external Groq service.
+
+Do not include secrets or authentication information in prompts.
+
+Provide a way to disable AI functionality.
+
+The core application must work without Groq.
+
+## DASHBOARD BUILDER
+
+Implement:
+
+- Multiple dashboards.
+- Multiple charts per dashboard.
+- Drag-and-drop.
+- Resizing.
+- KPI cards.
+- Text blocks.
+- Headings.
+- Layout customization.
+- Presentation mode.
+- Autosave.
+
+## EXPORT
+
+Implement working:
+
+- PNG.
+- SVG.
+- PDF.
+- CSV.
+- JSON.
+- Full dashboard image export.
+
+## APPLICATION PAGES
+
+Public:
+
+- Landing page.
+- Login.
+- OTP verification.
+- Privacy policy.
+- Terms.
+
+Authenticated:
+
+- Overview.
+- Projects.
+- Data import.
+- Data editor.
+- Chart editor.
+- Dashboard builder.
+- Templates.
+- Sample datasets.
+- AI data analyst.
+- Settings.
+
+## DESIGN
+
+Create a polished premium analytics SaaS experience.
+
+Use a clean sidebar, professional typography, subtle borders, attractive cards, high-quality charts and consistent spacing.
+
+Support:
+
+- Light theme.
+- Dark theme.
+- Responsive layouts.
+- Loading skeletons.
+- Empty states.
+- Error states.
+- Toast notifications.
+- Keyboard accessibility.
+
+The chart editor must provide a configuration panel, live chart preview and styling controls.
+
+## PRICING
+
+Do not implement subscriptions.
+
+No Stripe.\
+No payment gateway.\
+No billing.\
+No Free/Pro plans.\
+No locked premium features.
+
+All users receive access to the same application functionality.
+
+## SECURITY
+
+- Server-side authorization.
+- Secure cookies.
+- OTP rate limiting.
+- OAuth validation.
+- API rate limiting.
+- Input validation.
+- File validation.
+- MongoDB ownership checks.
+- Environment secret protection.
+- Secure error handling.
+
+## DEVELOPMENT PROCESS
+
+Work in phases.
+
+Phase 1: Repository inspection and project setup.
+
+Phase 2: Authentication and Google OAuth.
+
+Phase 3: MongoDB integration.
+
+Phase 4: Dashboard and project management.
+
+Phase 5: Data import and editing.
+
+Phase 6: Chart engine.
+
+Phase 7: KPI calculation engine.
+
+Phase 8: Groq Cloud AI integration.
+
+Phase 9: AI dashboard generation.
+
+Phase 10: Dashboard builder.
+
+Phase 11: Export system.
+
+Phase 12: Security, testing and deployment.
+
+At every phase:
+
+- Explain the implementation plan.
+- Implement actual working functionality.
+- Run TypeScript checks.
+- Run relevant tests.
+- Fix errors.
+- Verify the user workflow.
+- Update documentation.
+
+Do not skip phases by replacing functional features with placeholders.
+
+Do not stop after building the frontend.
+
+Do not claim a feature is complete until it has been tested.
+
+## FINAL DELIVERY
+
+Deliver a working, deployable application with:
+
+- Complete authentication.
+- Google login.
+- Email OTP.
+- MongoDB persistence.
+- Working chart builder.
+- Accurate KPI calculations.
+- Groq Cloud AI recommendations.
+- AI dashboard generation.
+- Dashboard editor.
+- Working exports.
+- Responsive design.
+- Security protections.
+- Complete README.
+- Environment variable documentation.
+- Deployment instructions.
+
+Begin by inspecting the repository and creating a phased implementation plan. Then start building the application.
+
+## **14. Environment variables and external setup**
+
+Before deploying, you will need these services configured:
+
+| Service              | What you need                      |
+| -------------------- | ---------------------------------- |
+| MongoDB Atlas        | Database connection string         |
+| Google Cloud Console | OAuth Client ID and Secret         |
+| Resend               | API key and verified sender domain |
+| Groq                  | Groq Cloud API key                       |
+| Vercel               | Deployment project                 |
+
+**Estimated external configuration**
+
+MongoDB Atlas
+
+Required
+
+Database hosting.
+
+[Set up MongoDB Atlas](https://www.mongodb.com/atlas?utm_source=chatgpt.com)
+
+Google OAuth
+
+Required
+
+Google account sign-in.
+
+[Google Cloud Console](https://console.cloud.google.com/?utm_source=chatgpt.com)
+
+Resend
+
+Required
+
+Sending verification codes.
+
+[Resend](https://resend.com/?utm_source=chatgpt.com)
+
+Groq
+
+Required for AI
+
+Groq Cloud API access. API usage may incur charges.
+
+[Groq Console](https://console.groq.com/keys)
+
+**One cost consideration:** The application can have no subscriptions and still use paid infrastructure. Groq Cloud API calls, email delivery beyond provider allowances, hosting and storage can incur charges. Add usage limits and request throttling to protect against unexpected API costs.
+
+## **My final recommendation**
+
+Build Chart Studio around three pillars:
+
+[Analytics Dashboard UI/UX Design With Apex Charts! :: Behance](https://images.openai.com/static-rsc-4/-5Yo_q2n1cYEQTQ2hdQkoacep5G-f8ST0Zoide1-wiZCWIvYo22S_b0OElzYOVMU9pE-KDYXMbJn3gFaebeo0B_wYudroShUNF-H863m750gBuabrSQNx_x0P_8EbBpfitPiupKmxmEwl4Wq7DeJvMWr_FPUguz-OiJhlE4qxqc?purpose=inline)
+
+**1. Professional visualization**
+
+Powerful charts, dashboards and exports.
+
+[xCaria - AI-Powered Business Solutions](https://images.openai.com/static-rsc-4/UDqeN0j9IXXLnJwPQdzAMwt9zxEisLpjdW7MbmjqqzjYZGqiSKmKL6e_AAkqetCjLL5A8XXLiv54rDpXza4z5SR3HtZkSrv35z7IKGJRNaX-8JPuOulhrxP7N6taYW1mALAsxtwTkf7iVyIqRxT3RUylUX1edtdUZ6grQFOBQP8?purpose=inline)
+
+**2. Intelligent analytics**
+
+Groq recommends KPIs, formulas, aggregations and visualizations.
+
+[Nexora — Modern SaaS Workspace by Ovi Khan on Dribbble](https://images.openai.com/static-rsc-4/_A3RsQNR7WYaz_KM2m-UBdy7rGvXYnwyY505AG0DAqbBYfOcvVZVfBM_r_e9-u4j8N3w7XS52h0ukfU-CUVFRA9ifKAzxrquJuxHPgaI7XAsJfUc7AmRvZbCV-x8FRYtgc-1mec2zJkX_azPelytMnjLdALMdBkyDQfX7oxtA0U?purpose=inline)
+
+**3. Personal cloud workspace**
+
+Google/email authentication and MongoDB-backed projects.
+
+The biggest differentiator should be the AI KPI engine: users upload an Excel file and Chart Studio explains **which metrics to track, whether to use SUM or AVERAGE, why those KPIs matter, and which charts communicate the results best.**
+
+That makes Chart Studio more than a chart generator—it becomes an AI-assisted data analysis platform.
