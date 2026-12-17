@@ -80,7 +80,7 @@ export function WorkspaceFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="workspace">
       <aside className="sidebar">
-        <div className="sidebar-brand"><Link className="brand-lockup" href="/"><span className="brand-mark"><ChartNoAxesCombined size={17} /></span><span>chart<span className="brand-accent">studio</span></span></Link></div>
+        <div className="sidebar-brand"><Link className="brand-lockup" href="/app"><span className="brand-mark"><ChartNoAxesCombined size={17} /></span><span>chart<span className="brand-accent">studio</span></span></Link></div>
         <div className="workspace-label">WORKSPACE</div>
         <nav className="side-nav" aria-label="Workspace navigation">
           {nav.map(({ label, href, icon: Icon }) => {
@@ -96,7 +96,7 @@ export function WorkspaceFrame({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="side-footer">
           <div className="ai-promo"><span><Sparkles size={14} /> A thought partner for data</span><p>Get a fresh perspective on your metrics with Groq AI.</p><Link href="/app/ai">Try the AI analyst ↗</Link></div>
-          <div className="profile-row"><span className="profile-avatar">{initial}</span><div className="profile-info"><strong>{displayName}</strong><small>{session?.user?.email ?? "Saved on this device"}</small></div>{session?.user ? <button className="icon-button" title="Sign out" aria-label="Sign out" onClick={() => { void authClient.signOut().finally(() => window.location.assign("/")); }}><LogOut size={15} /></button> : <Link className="icon-button" href="/login" title="Sign in" aria-label="Sign in"><Plus size={15} /></Link>}</div>
+          <div className="profile-row"><span className="profile-avatar">{initial}</span><div className="profile-info"><strong>{displayName}</strong><small>{session?.user?.email ?? "Saved on this device"}</small></div>{session?.user ? <button className="icon-button" title="Sign out" aria-label="Sign out" onClick={() => { void authClient.signOut().finally(() => window.location.assign("/login")); }}><LogOut size={15} /></button> : <Link className="icon-button" href="/login" title="Sign in" aria-label="Sign in"><Plus size={15} /></Link>}</div>
         </div>
       </aside>
       <div className="workspace-main">
