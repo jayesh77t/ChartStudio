@@ -61,7 +61,7 @@ describe("automatic dashboard generation", () => {
     expect(kpis.find((widget) => widget.kind === "kpi" && widget.field === "values_alignment_importance")).toMatchObject({ aggregation: "AVERAGE" });
     expect(kpis.some((widget) => widget.kind === "kpi" && /year/i.test(widget.field))).toBe(false);
     expect(new Set(kpis.map((widget) => widget.kind === "kpi" ? widget.field : "")).size).toBe(kpis.length);
-    expect(result.dashboard.widgets.some((widget) => widget.kind === "text" && widget.title.startsWith("Key finding"))).toBe(true);
+    expect(result.dashboard.widgets.some((widget) => widget.kind === "text" && widget.title.startsWith("Key finding"))).toBe(false);
     expect(result.charts.length).toBeGreaterThan(3);
     expect(result.charts.every((chart) => chart.aggregation !== "SUM" || chart.yKey === "annual_sales")).toBe(true);
   });

@@ -1,5 +1,5 @@
 import { withDateParts } from "./date-parts";
-import { aggregate, isIdentifierColumn, preferredAggregation, profileColumns, recommendedMeasuresFromProfiles } from "./kpi";
+import { isIdentifierColumn, preferredAggregation, profileColumns, recommendedMeasuresFromProfiles } from "./kpi";
 import type { Aggregation, ChartKind, ChartSpec, DashboardDefinition, DataRow, SlicerStyle, Widget } from "./types";
 import type { ColumnProfile } from "./kpi";
 
@@ -90,34 +90,6 @@ export function generateDashboardFromRows(rows: DataRow[], fileName: string, idP
   for (const method of ["COUNT", "COUNT DISTINCT", "MAX", "MIN"] as const) {
     if (kpiCount() >= 4) break;
     addKpi(`${prettyColumnName(columns[0])} ${method.toLowerCase()}`, columns[0], method);
-  }
-
-  const insightMetric = metrics.find((column) => /score|rating|satisfaction|importance|alignment|revenue|sales|profit|salary|income/i.test(column.name)) ?? metrics[0];
-  const insightDimension = dimensions.find((column) => column.unique >= 2 && column.unique <= 12);
-  if (insightMetric && insightDimension) {
-    const grouped = new Map<string, DataRow[]>();
-    for (const row of rows) {
-      const label = String(row[insightDimension.name] ?? "Not set");
-      const values = grouped.get(label) ?? [];
-      values.push(row);
-      grouped.set(label, values);
-    }
-    const aggregation = preferredAggregation(insightMetric.name);
-    const ranked = [...grouped.entries()].map(([label, groupRows]) => ({
-      label,
-      count: groupRows.length,
-      value: aggregate(groupRows.map((row) => row[insightMetric.name]), aggregation),
-    })).sort((left, right) => right.value - left.value);
-    const highest = ranked[0];
-    const lowest = ranked.at(-1);
-    if (highest && lowest) {
-      const metricName = prettyColumnName(insightMetric.name);
-      const valueLabel = aggregation === "AVERAGE" ? "average" : "total";
-      const finding = highest.label === lowest.label
-        ? `Across all records, ${highest.label} has the highest ${valueLabel} ${metricName} (${highest.value.toLocaleString(undefined, { maximumFractionDigits: 2 })}, ${highest.count.toLocaleString()} records).`
-        : `Across all records, ${highest.label} has the highest ${valueLabel} ${metricName} (${highest.value.toLocaleString(undefined, { maximumFractionDigits: 2 })}); ${lowest.label} has the lowest (${lowest.value.toLocaleString(undefined, { maximumFractionDigits: 2 })}).`;
-      widgets.push({ id: `${idPrefix}-insight`, kind: "text", title: `Key finding · ${prettyColumnName(insightDimension.name)}`, body: finding });
-    }
   }
 
   const chartSpecs: ChartSpec[] = [];

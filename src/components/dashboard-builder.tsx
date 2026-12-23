@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useRef, useState } from "react";
+import { FormEvent, Fragment, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowDownToLine, ArrowRight, ChevronDown, Filter, GripVertical, Plus, Presentation, SlidersHorizontal, Sparkles, Trash2, X } from "lucide-react";
 import { ChartView } from "@/components/chart-view";
@@ -8,6 +8,7 @@ import { CHART_KINDS } from "@/lib/charting";
 import { downloadDashboardPdf, downloadDashboardPng } from "@/lib/export-data";
 import { calculateKpiValue, formatNumber, isIdentifierColumn, isTimeColumn, preferredAggregation, profileColumns, recommendedMeasuresFromProfiles } from "@/lib/kpi";
 import { DASHBOARD_THEMES } from "@/lib/dashboard-themes";
+import { buildDashboardInsights } from "@/lib/dashboard-insights";
 import { newId, useWorkspaceStore } from "@/lib/workspace-store";
 import type { Aggregation, ChartKind, ChartSpec, DashboardTheme, SlicerStyle, Widget } from "@/lib/types";
 
@@ -24,6 +25,16 @@ function labelForColumn(name: string) {
 
 function formatPercent(value: number) {
   return `${(Math.abs(value) <= 1 ? value * 100 : value).toFixed(1)}%`;
+}
+
+function highlightParts(text: string) {
+  return text.split(/([+-]?\d[\d,]*(?:\.\d+)?%?)/g).map((part, index) => /^[+-]?\d/.test(part)
+    ? <strong key={index} className="insight-highlight">{part}</strong>
+    : part);
+}
+
+function isLegacyKeyFinding(widget: Widget) {
+  return widget.kind === "text" && /^key finding\b/i.test(widget.title);
 }
 
 export function DashboardBuilder() {
@@ -45,6 +56,7 @@ export function DashboardBuilder() {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [presentation, setPresentation] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [showInsights, setShowInsights] = useState(false);
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [editingTextId, setEditingTextId] = useState("");
   const [notice, setNotice] = useState("");
@@ -70,7 +82,7 @@ export function DashboardBuilder() {
   const dimensions = columns.filter((column) => column.type !== "number" && !isIdentifierColumn(column.name) && column.unique >= 2 && column.unique <= 40);
   const numericColumns = columns.filter((column) => column.type === "number");
   const slicerOptions = dimensions.filter((column) => (dashboard?.slicers ?? []).length === 0 || !dashboard?.slicers?.includes(column.name));
-  const activeWidgets = dashboard?.widgets ?? widgets;
+  const activeWidgets = useMemo(() => (dashboard?.widgets ?? widgets).filter((widget) => !isLegacyKeyFinding(widget)), [dashboard?.widgets, widgets]);
   const themeId: DashboardTheme = dashboard?.theme ?? "classic";
   const theme = DASHBOARD_THEMES[themeId] ?? DASHBOARD_THEMES.classic;
   const dashboardStyle = {
@@ -86,6 +98,7 @@ export function DashboardBuilder() {
     if (!activeFilters.length) return rows;
     return rows.filter((row) => activeFilters.every(([column, value]) => String(row[column] ?? "Not set") === value));
   }, [rows, dashboard?.filters, activeFilters.length]);
+  const insights = useMemo(() => showInsights ? buildDashboardInsights({ rows, filteredRows, widgets: activeWidgets, charts, filters: dashboard?.filters }) : [], [showInsights, rows, filteredRows, activeWidgets, charts, dashboard?.filters]);
   const slicerValues = useMemo(() => Object.fromEntries((dashboard?.slicers ?? []).map((column) => [
     column,
     [...new Set(rows.map((row) => String(row[column] ?? "Not set")))].sort((left, right) => left.localeCompare(right)).slice(0, 100),
@@ -211,6 +224,13 @@ export function DashboardBuilder() {
     }
   }
 
+  function toggleInsights() {
+    setShowInsights((value) => {
+      if (!value) setNotice("Insights generated from the current dashboard.");
+      return !value;
+    });
+  }
+
   function togglePresentation() {
     setPresentation((value) => {
       if (!value) document.documentElement.requestFullscreen?.().catch(() => undefined);
@@ -218,6 +238,17 @@ export function DashboardBuilder() {
       return !value;
     });
   }
+
+  const insightSlotIndex = showInsights && insights.length > 0
+    ? activeWidgets.reduce((last, widget, index) => widget.kind === "kpi" ? index : last, -1) + 1
+    : -1;
+  const insightsPanel = showInsights && insights.length > 0 ? <section className="dashboard-insights" aria-label="Automatic insights">
+    <div className="dashboard-insights-head"><div><span className="eyebrow"><Sparkles size={12} /> AUTO INSIGHTS</span><h3>Key findings from this dashboard</h3><p>Numbers and percentages are calculated from the current data and filters.</p></div><button type="button" className="icon-button insight-close" aria-label="Hide automatic insights" title="Hide automatic insights" onClick={toggleInsights}><X size={13} /></button></div>
+    <ul className="insight-list">{insights.map((item) => <li key={item.id} className="insight-item">
+      <div className="insight-item-line"><span className="insight-item-title">{item.title}</span><strong className="insight-highlight insight-number">{item.headline}</strong><span className={`insight-badge ${item.tone}`}>{item.badge}</span><span className="insight-label">{item.headlineLabel}</span></div>
+      <p className="insight-finding">{highlightParts(item.finding)}</p>
+    </li>)}</ul>
+  </section> : null;
 
   if (!rows.length) return <main className="content"><div className="empty-state card"><span className="empty-state-icon"><Plus size={18} /></span><h1>Upload data to build a dashboard</h1><p>Your dashboard will be generated from the columns and values in your file.</p><Link className="action-primary" href="/app">Upload file <ArrowRight size={13} /></Link></div></main>;
   if (!dashboard) return <main className="content"><div className="empty-state card"><span className="empty-state-icon"><Sparkles size={18} /></span><h1>Build your dashboard</h1><p>Your dataset is ready. Generate a dashboard automatically from its data.</p><Link className="action-primary" href="/app">Build dashboard <ArrowRight size={13} /></Link></div></main>;
@@ -237,6 +268,7 @@ export function DashboardBuilder() {
         <button className="action-primary" onClick={openChartDialog}><Plus size={13} /> Add chart</button>
         <button className="action-secondary" onClick={openKpiDialog}><Plus size={13} /> KPI card</button>
         <button className="action-secondary" onClick={() => openTextDialog()}><Plus size={13} /> Text block</button>
+        <button type="button" className={`action-secondary insight-toggle${showInsights ? " active" : ""}`} aria-pressed={showInsights} aria-label={showInsights ? "Hide automatic insights" : "Generate automatic insights"} title={showInsights ? "Hide automatic insights" : "Generate automatic insights"} onClick={toggleInsights}><Sparkles size={13} /></button>
         <label className="select-control"><Sparkles size={12} /><select aria-label="Dashboard theme" value={themeId} onChange={(event) => updateDashboard({ theme: event.target.value as DashboardTheme })}>{Object.entries(DASHBOARD_THEMES).map(([value, item]) => <option key={value} value={value}>{item.label} theme</option>)}</select><ChevronDown size={11} /></label>
         <label className="select-control"><Filter size={12} /><select aria-label="Add dashboard slicer" value="" onChange={(event) => addSlicer(event.target.value)}><option value="">Add slicer</option>{slicerOptions.map((column) => <option key={column.name} value={column.name}>{labelForColumn(column.name)}</option>)}</select><ChevronDown size={11} /></label>
         <span style={{ flex: 1 }} />
@@ -262,6 +294,7 @@ export function DashboardBuilder() {
         })}</section>}
 
         {activeWidgets.length ? <section className="dashboard-grid" aria-label="Dashboard canvas">{activeWidgets.map((widget, widgetIndex) => {
+          const slot = widgetIndex === insightSlotIndex ? insightsPanel : null;
           const storedChart = widget.kind === "chart" ? charts.find((item) => item.id === widget.chartId) : undefined;
           const chart = storedChart ? {
             ...storedChart,
@@ -271,10 +304,11 @@ export function DashboardBuilder() {
           if (widget.kind === "kpi" && ((isTimeColumn(widget.field) && widget.aggregation === "SUM") || (isIdentifierColumn(widget.field) && widget.aggregation === "SUM"))) return null;
           const effectiveAggregation = widget.kind === "kpi" && widget.aggregation === "SUM" ? (profileByName.get(widget.field)?.type === "number" ? preferredAggregation(widget.field) : "COUNT") : widget.kind === "kpi" ? widget.aggregation : undefined;
           const correctedTitle = widget.kind === "kpi" && effectiveAggregation === "AVERAGE" && /^(total|sum)\b/i.test(widget.title) ? widget.title.replace(/^(total|sum)\b/i, "Average") : widget.kind === "kpi" ? widget.title : "";
-          return <article key={widget.id} className={`card dashboard-card${widget.kind === "kpi" ? " kpi" : ""}${widget.kind === "text" ? " text-block" : ""}${widget.kind === "chart" && widget.wide ? " wide" : ""}`} draggable onDragStart={() => setDraggingId(widget.id)} onDragOver={(event) => event.preventDefault()} onDrop={() => { if (draggingId && draggingId !== widget.id) reorderWidget(draggingId, widget.id); setDraggingId(null); }} onDragEnd={() => setDraggingId(null)} style={{ opacity: draggingId === widget.id ? .55 : 1 }}>
+          const card = <article key={widget.id} className={`card dashboard-card${widget.kind === "kpi" ? " kpi" : ""}${widget.kind === "text" ? " text-block" : ""}${widget.kind === "chart" && widget.wide ? " wide" : ""}`} draggable onDragStart={() => setDraggingId(widget.id)} onDragOver={(event) => event.preventDefault()} onDrop={() => { if (draggingId && draggingId !== widget.id) reorderWidget(draggingId, widget.id); setDraggingId(null); }} onDragEnd={() => setDraggingId(null)} style={{ opacity: draggingId === widget.id ? .55 : 1 }}>
             {widget.kind === "kpi" ? <div className="dashboard-kpi-content"><div className="dashboard-card-header" style={{ padding: 0 }}><span className="dashboard-kpi-label">{correctedTitle}</span><button className="icon-button" aria-label="Remove KPI" title="Remove card" onClick={() => removeWidget(widget.id)}><Trash2 size={12} /></button></div><div className="dashboard-kpi-value">{widget.format === "percent" ? formatPercent(calculateKpiValue(filteredRows, widget.field, effectiveAggregation!)) : formatNumber(calculateKpiValue(filteredRows, widget.field, effectiveAggregation!), { currency: widget.format === "currency", compact: true })}</div><div className="dashboard-kpi-delta">Calculated from {filteredRows.length.toLocaleString()} filtered records</div></div> : widget.kind === "chart" ? chart ? <><div className="dashboard-card-header"><strong><GripVertical size={12} className="drag-handle" /> {chart.title}</strong><div className="dashboard-chart-actions" style={{ display: "flex", alignItems: "center", gap: 6 }}><select className="field-control dashboard-chart-kind" style={{ width: 122, minHeight: 26, height: 27, padding: "3px 5px", fontSize: 9 }} aria-label={`Chart type for ${chart.title}`} value={chart.kind} onChange={(event) => changeChartKind(chart, event.target.value as ChartKind)}>{CHART_KINDS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><button className="icon-button" aria-label="Remove chart" title="Remove chart" onClick={() => removeWidget(widget.id)}><Trash2 size={12} /></button></div></div><ChartView rows={filteredRows} chart={chart} palette={theme.palette} showValues={exporting} className="chart-slot" /></> : <div className="dashboard-card-header"><strong>Chart unavailable</strong><button className="icon-button" aria-label="Remove unavailable chart" onClick={() => removeWidget(widget.id)}><Trash2 size={12} /></button></div> : <div className="dashboard-text-content"><div><h3>{widget.title}</h3><p>{widget.body || "Add an explanation for this dashboard."}</p></div><div className="dashboard-widget-actions"><button className="icon-button" aria-label="Edit dashboard note" onClick={() => openTextDialog(widget)}><span aria-hidden="true">✎</span></button><button className="icon-button" aria-label="Remove note" onClick={() => removeWidget(widget.id)}><Trash2 size={12} /></button></div></div>}
           </article>;
-        })}</section> : <div className="card empty-state"><span className="empty-state-icon"><Plus size={18} /></span><h3>A clean canvas</h3><p>Add a chart, KPI or note to this dashboard.</p><button className="action-primary" onClick={openChartDialog}><Plus size={13} /> Add your first chart</button></div>}
+          return <Fragment key={widget.id}>{slot}{card}</Fragment>;
+        })}{activeWidgets.length === insightSlotIndex ? insightsPanel : null}</section> : <div className="card empty-state"><span className="empty-state-icon"><Plus size={18} /></span><h3>A clean canvas</h3><p>Add a chart, KPI or note to this dashboard.</p><button className="action-primary" onClick={openChartDialog}><Plus size={13} /> Add your first chart</button></div>}
       </div>
       {notice && <div className="toast" role="status"><span>✓</span>{notice}</div>}
 

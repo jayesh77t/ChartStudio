@@ -30,7 +30,7 @@ function cleanExportClone(clonedDocument: Document) {
     label.textContent = select.options[select.selectedIndex]?.textContent ?? "";
     select.replaceWith(label);
   });
-  clonedDocument.querySelectorAll(".slicer-style-picker, .slicer-remove, .dashboard-widget-actions, .dashboard-card-header .icon-button").forEach((node) => node.remove());
+  clonedDocument.querySelectorAll(".slicer-style-picker, .slicer-remove, .insight-close, .dashboard-widget-actions, .dashboard-card-header .icon-button").forEach((node) => node.remove());
 }
 
 async function renderDashboardCanvas(element: HTMLElement) {
