@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowDown, ArrowDownToLine, ArrowUp, ChevronDown, Columns3, Eye, EyeOff, FileSpreadsheet, Filter, Pencil, Plus, RotateCcw, RotateCw, Search, Sparkles, Trash2, Upload, X } from "lucide-react";
@@ -12,6 +12,8 @@ import { profileColumns } from "@/lib/kpi";
 import { useWorkspaceStore } from "@/lib/workspace-store";
 import type { DataRow } from "@/lib/types";
 
+const datasetStatsCache = new WeakMap<DataRow[], { duplicateCount: number; missingCount: number }>();
+
 export function DataEditor() {
   const router = useRouter();
   const params = useSearchParams();
@@ -19,9 +21,20 @@ export function DataEditor() {
   const fileName = useWorkspaceStore((state) => state.fileName);
   const hiddenColumns = useWorkspaceStore((state) => state.hiddenColumns);
   const dashboards = useWorkspaceStore((state) => state.dashboards);
-  const { setRows, setGeneratedDashboard, updateCell, addRow, removeRow, addColumn, removeColumn, renameColumn, toggleColumn, undo, redo } = useWorkspaceStore();
+  const setRows = useWorkspaceStore((state) => state.setRows);
+  const setGeneratedDashboard = useWorkspaceStore((state) => state.setGeneratedDashboard);
+  const updateCell = useWorkspaceStore((state) => state.updateCell);
+  const addRow = useWorkspaceStore((state) => state.addRow);
+  const removeRow = useWorkspaceStore((state) => state.removeRow);
+  const addColumn = useWorkspaceStore((state) => state.addColumn);
+  const removeColumn = useWorkspaceStore((state) => state.removeColumn);
+  const renameColumn = useWorkspaceStore((state) => state.renameColumn);
+  const toggleColumn = useWorkspaceStore((state) => state.toggleColumn);
+  const undo = useWorkspaceStore((state) => state.undo);
+  const redo = useWorkspaceStore((state) => state.redo);
   const fileInput = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState(() => params.get("q") ?? "");
+  const deferredSearch = useDeferredValue(search);
   const [sortKey, setSortKey] = useState("");
   const [sortDesc, setSortDesc] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -39,8 +52,8 @@ export function DataEditor() {
   const columns = Object.keys(rows[0] ?? {}).filter((name) => !hiddenColumns.includes(name));
   const allColumns = Object.keys(rows[0] ?? {});
   const { visible, matchingCount } = useMemo(() => {
-    if (!search && !sortKey) return { visible: rows.slice(0, 100).map((row, index) => ({ row, index })), matchingCount: rows.length };
-    const normalizedSearch = search.toLowerCase();
+    if (!deferredSearch && !sortKey) return { visible: rows.slice(0, 100).map((row, index) => ({ row, index })), matchingCount: rows.length };
+    const normalizedSearch = deferredSearch.toLowerCase();
     const matching = rows.map((row, index) => ({ row, index })).filter(({ row }) => !normalizedSearch || Object.values(row).some((value) => String(value ?? "").toLowerCase().includes(normalizedSearch)));
     if (sortKey) matching.sort((left, right) => {
       const a = left.row[sortKey]; const b = right.row[sortKey];
@@ -49,14 +62,21 @@ export function DataEditor() {
       return sortDesc ? -comparison : comparison;
     });
     return { visible: matching.slice(0, 100), matchingCount: matching.length };
-  }, [rows, search, sortKey, sortDesc]);
+  }, [rows, deferredSearch, sortKey, sortDesc]);
 
-  const duplicateCount = useMemo(() => {
-    const seen = new Set<string>(); let duplicates = 0;
-    for (const row of rows) { const signature = JSON.stringify(row); if (seen.has(signature)) duplicates++; else seen.add(signature); }
-    return duplicates;
+  const { duplicateCount, missingCount } = useMemo(() => {
+    const cached = datasetStatsCache.get(rows);
+    if (cached) return cached;
+    const seen = new Set<string>(); let duplicates = 0; let missing = 0;
+    for (const row of rows) {
+      const signature = JSON.stringify(row);
+      if (seen.has(signature)) duplicates++; else seen.add(signature);
+      missing += Object.values(row).filter((value) => value === "" || value === null || value === undefined).length;
+    }
+    const stats = { duplicateCount: duplicates, missingCount: missing };
+    datasetStatsCache.set(rows, stats);
+    return stats;
   }, [rows]);
-  const missingCount = useMemo(() => rows.reduce((total, row) => total + Object.values(row).filter((value) => value === "" || value === null || value === undefined).length, 0), [rows]);
 
   async function loadFile(file: File, sheetName?: string) {
     setBusy(true); setNotice("");

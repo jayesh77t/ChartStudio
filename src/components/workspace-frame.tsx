@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { WorkspacePanels } from "@/components/workspace-panels";
 import {
   Activity, BarChart3, ChevronDown, CircleHelp, FileChartColumn, FileSpreadsheet,
   FolderKanban, LayoutDashboard, LogOut, Moon, Plus, Search, Settings2, Sparkles,
@@ -28,20 +29,27 @@ const titleByPath: Record<string, string> = {
   "/app/ai": "AI data analyst", "/app/settings": "Settings",
 };
 
-export function WorkspaceFrame({ children }: { children: React.ReactNode }) {
+export function WorkspaceFrame({ children }: { children?: React.ReactNode }) {
+  void children;
   const pathname = usePathname();
-  const router = useRouter();
+  const [viewPath, setViewPath] = useState(pathname);
   const { data: session } = authClient.useSession();
   const [dark, setDark] = useState(false);
   const [search, setSearch] = useState("");
   const [storageError, setStorageError] = useState(false);
-  const charts = useWorkspaceStore((state) => state.charts);
-  const rows = useWorkspaceStore((state) => state.rows);
+  const hasRows = useWorkspaceStore((state) => state.rows.length > 0);
   const cloudProjectId = useWorkspaceStore((state) => state.cloudProjectId);
-  const title = titleByPath[pathname] ?? "Workspace";
+  const currentPathname = viewPath.split("?")[0];
+  const title = titleByPath[currentPathname] ?? "Workspace";
   const displayName = session?.user?.name || session?.user?.email?.split("@")[0] || "Workspace";
   const initial = displayName.slice(0, 1).toUpperCase();
 
+  useEffect(() => { setViewPath(pathname); }, [pathname]);
+  const navigate = useCallback((href: string) => {
+    window.history.pushState(null, "", href);
+    setViewPath(href);
+    window.scrollTo({ top: 0 });
+  }, []);
   useEffect(() => {
     void hydrateWorkspace();
     try { setDark(localStorage.getItem("chart-studio-theme") === "dark"); } catch { setDark(false); }
@@ -59,6 +67,7 @@ export function WorkspaceFrame({ children }: { children: React.ReactNode }) {
   function runSearch() {
     const query = search.trim();
     if (!query) return;
+    const { charts, rows } = useWorkspaceStore.getState();
     const normalized = query.toLowerCase();
     const keywordRoutes: [string[], string][] = [
       [["ai", "analyst", "question", "insight"], "/app/ai"],
@@ -69,11 +78,11 @@ export function WorkspaceFrame({ children }: { children: React.ReactNode }) {
     ];
     const chart = charts.find((item) => item.title.toLowerCase().includes(normalized));
     const column = Object.keys(rows[0] ?? {}).find((key) => key.toLowerCase().includes(normalized));
-    if (chart) router.push(`/app/charts?id=${encodeURIComponent(chart.id)}`);
-    else if (column) router.push(`/app/data?q=${encodeURIComponent(column)}`);
+    if (chart) navigate(`/app/charts?id=${encodeURIComponent(chart.id)}`);
+    else if (column) navigate(`/app/data?q=${encodeURIComponent(column)}`);
     else {
       const route = keywordRoutes.find(([words]) => words.some((word) => normalized.includes(word)))?.[1];
-      router.push(route ?? `/app/data?q=${encodeURIComponent(query)}`);
+      navigate(route ?? `/app/data?q=${encodeURIComponent(query)}`);
     }
   }
 
@@ -84,14 +93,14 @@ export function WorkspaceFrame({ children }: { children: React.ReactNode }) {
         <div className="workspace-label">WORKSPACE</div>
         <nav className="side-nav" aria-label="Workspace navigation">
           {nav.map(({ label, href, icon: Icon }) => {
-            const active = href === "/app" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
-            return <Link key={href} className={`side-link${active ? " active" : ""}`} href={href} title={label} aria-current={active ? "page" : undefined}><Icon size={16} strokeWidth={1.8} /><span>{label}</span>{label === "AI analyst" && <span className="side-count">NEW</span>}</Link>;
+            const active = href === "/app" ? currentPathname === href : currentPathname === href || currentPathname.startsWith(`${href}/`);
+            return <a key={href} className={`side-link${active ? " active" : ""}`} href={href} title={label} aria-current={active ? "page" : undefined} onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return; event.preventDefault(); navigate(href); }}><Icon size={16} strokeWidth={1.8} /><span>{label}</span>{label === "AI analyst" && <span className="side-count">NEW</span>}</a>;
           })}
         </nav>
         <hr className="side-separator" />
         <div className="workspace-label">PREFERENCES</div>
         <nav className="side-nav" aria-label="Preferences">
-          <Link className={`side-link${pathname === "/app/settings" ? " active" : ""}`} href="/app/settings"><Settings2 size={16} strokeWidth={1.8} /><span>Settings</span></Link>
+          <a className={`side-link${currentPathname === "/app/settings" ? " active" : ""}`} href="/app/settings" onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return; event.preventDefault(); navigate("/app/settings"); }}><Settings2 size={16} strokeWidth={1.8} /><span>Settings</span></a>
           <Link className="side-link" href="/terms"><CircleHelp size={16} strokeWidth={1.8} /><span>Help & support</span></Link>
         </nav>
         <div className="side-footer">
@@ -104,14 +113,14 @@ export function WorkspaceFrame({ children }: { children: React.ReactNode }) {
           <div className="breadcrumbs"><span>Workspace</span><span>/</span><strong>{title}</strong></div>
           <div className="topbar-actions">
             <label className="searchbox"><Search size={14} /><input value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") runSearch(); }} placeholder="Search your workspace" aria-label="Search your workspace" /><kbd className="kbd">↵</kbd></label>
-            <span className="demo-badge"><Activity size={12} /> {cloudProjectId ? "Cloud saved" : session?.user ? "Signed in" : rows.length ? "Saved locally" : "No dataset"}</span>
+            <span className="demo-badge"><Activity size={12} /> {cloudProjectId ? "Cloud saved" : session?.user ? "Signed in" : hasRows ? "Saved locally" : "No dataset"}</span>
             <button className="icon-button" title={dark ? "Switch to light theme" : "Switch to dark theme"} aria-label="Toggle theme" onClick={() => setDark((value) => !value)}>{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
             <button className="icon-button" title="Notifications" aria-label="Notifications"><Bell size={15} /></button>
             <Link href={session?.user ? "/app/settings" : "/login"} className="topbar-avatar" title={session?.user?.name ?? "Sign in"}>{initial}</Link>
           </div>
         </header>
         {storageError && <div role="alert" className="card" style={{ margin: "12px 22px 0", padding: "10px 13px", color: "#9c4d3f", borderColor: "#f0d8d2", background: "#fff8f6", fontSize: 10 }}>Browser storage could not save your latest changes. Keep this tab open and export your data from the Data editor before leaving.</div>}
-        {children}
+        <WorkspacePanels path={viewPath} />
       </div>
     </div>
   );

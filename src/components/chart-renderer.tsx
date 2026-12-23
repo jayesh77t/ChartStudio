@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo, useRef } from "react";
 import ReactEChartsCore from "echarts-for-react/lib/core";
 import * as echarts from "echarts/core";
 import type { ECharts, EChartsOption } from "echarts";
@@ -25,6 +26,9 @@ echarts.use([
   SVGRenderer,
 ]);
 
-export default function ChartRenderer({ option, onReady }: { option: EChartsOption; onReady?: (chart: ECharts) => void }) {
-  return <ReactEChartsCore echarts={echarts} option={option} notMerge lazyUpdate opts={{ renderer: "svg" }} style={{ width: "100%", height: "100%" }} onChartReady={onReady} />;
+export default function ChartRenderer({ option, onReady, onClick }: { option: EChartsOption; onReady?: (chart: ECharts) => void; onClick?: (params: unknown) => void }) {
+  const clickRef = useRef(onClick);
+  clickRef.current = onClick;
+  const events = useMemo(() => ({ click: (params: unknown) => clickRef.current?.(params) }), []);
+  return <ReactEChartsCore echarts={echarts} option={option} notMerge lazyUpdate opts={{ renderer: "svg" }} style={{ width: "100%", height: "100%" }} onChartReady={onReady} onEvents={events} />;
 }

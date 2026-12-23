@@ -35,6 +35,19 @@ describe("automatic dashboard generation", () => {
     expect(chartKinds.has("donut")).toBe(true);
   });
 
+  it("uses a year column for year-wise charts when the data covers several years", () => {
+    const rows = [
+      { OrderDate: "2024-01-15", Region: "North", Sales: 100 },
+      { OrderDate: "2024-06-20", Region: "South", Sales: 150 },
+      { OrderDate: "2025-02-11", Region: "North", Sales: 220 },
+      { OrderDate: "2025-09-03", Region: "South", Sales: 180 },
+    ];
+    const result = generateDashboardFromRows(rows, "orders.csv", "test");
+    const dateChart = result.charts.find((chart) => chart.xKey === "OrderDate Year");
+    expect(dateChart).toMatchObject({ kind: "line", yKey: "Sales" });
+    expect(result.charts.some((chart) => chart.xKey === "OrderDate")).toBe(false);
+  });
+
   it("uses averages for survey scores and age, omits year totals, and builds more comparisons", () => {
     const rows = [
       { survey_year: 2024, birth_year: 1994, age: 30, gender: "Woman", device: "Mobile", region: "North", values_alignment_importance: 4, annual_sales: 2400 },

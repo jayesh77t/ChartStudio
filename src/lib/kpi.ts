@@ -36,6 +36,14 @@ export function calculateKpiValue(rows: DataRow[], field: string, method: Aggreg
   return aggregate(rows.map((row) => row[field]), method);
 }
 
+export function isDateLike(value: CellValue | undefined): boolean {
+  if (typeof value !== "string" || !/\d/.test(value)) return false;
+  const text = value.trim();
+  if (/[-/T:]/.test(text) && !Number.isNaN(Date.parse(text))) return true;
+  if (/^[a-z]{3,9}\s+\d{4}$/i.test(text) && !Number.isNaN(Date.parse(text))) return true;
+  return /^\d{1,2}[-/]\d{1,2}[-/]\d{4}\b/.test(text);
+}
+
 export function inferColumnType(rows: DataRow[], key: string): ColumnSummary["type"] {
   const values = rows.map((row) => row[key]).filter((value) => value !== null && value !== undefined && value !== "");
   if (!values.length) return "category";
@@ -43,14 +51,18 @@ export function inferColumnType(rows: DataRow[], key: string): ColumnSummary["ty
   const numbers = values.map(toNumber).filter((value): value is number => value !== null);
   if (/(^|[_\s-])(year|years)([_\s-]|$)/i.test(key) && numbers.length / values.length >= 0.8 && numbers.filter((value) => value >= 1800 && value <= 2200).length / numbers.length >= 0.8) return "date";
   if (numericCount / values.length >= 0.8) return "number";
-  const dateCount = values.filter((value) => typeof value === "string" && !Number.isNaN(Date.parse(value)) && /\d/.test(value)).length;
+  const dateCount = values.filter(isDateLike).length;
   if (dateCount / values.length >= 0.8) return "date";
   return "category";
 }
 
 export interface ColumnProfile { name: string; type: ColumnSummary["type"]; unique: number; }
 
+const profileCache = new WeakMap<DataRow[], ColumnProfile[]>();
+
 export function profileColumns(rows: DataRow[]): ColumnProfile[] {
+  const cached = profileCache.get(rows);
+  if (cached) return cached;
   const names = Object.keys(rows[0] ?? {});
   const profiles = names.map((name) => ({ name, nonEmpty: 0, numeric: 0, dates: 0, years: 0, uniqueValues: new Set<string>() }));
   for (const row of rows) for (const profile of profiles) {
@@ -62,10 +74,10 @@ export function profileColumns(rows: DataRow[]): ColumnProfile[] {
     if (number !== null) {
       profile.numeric++;
       if (number >= 1800 && number <= 2200) profile.years++;
-    } else if (typeof value === "string" && /\d/.test(value) && /[-/T:]/.test(value) && !Number.isNaN(Date.parse(value))) profile.dates++;
+    } else if (isDateLike(value)) profile.dates++;
   }
-  return profiles.map((profile) => {
-    const type = /(^|[_\s-])(year|years)([_\s-]|$)/i.test(profile.name) && profile.nonEmpty > 0 && profile.years / profile.nonEmpty >= 0.8
+  const result: ColumnProfile[] = profiles.map((profile) => {
+    const type: ColumnProfile["type"] = /(^|[_\s-])(year|years)([_\s-]|$)/i.test(profile.name) && profile.nonEmpty > 0 && profile.years / profile.nonEmpty >= 0.8
       ? "date"
       : profile.nonEmpty > 0 && profile.numeric / profile.nonEmpty >= 0.8
         ? "number"
@@ -74,6 +86,8 @@ export function profileColumns(rows: DataRow[]): ColumnProfile[] {
           : "category";
     return { name: profile.name, type, unique: profile.uniqueValues.size };
   });
+  profileCache.set(rows, result);
+  return result;
 }
 
 const identifierName = /(^|[_\s-])(id|uuid|guid|code|zip|postal|phone|ssn|hash)($|[_\s-])/i;
@@ -112,7 +126,11 @@ export function recommendedMeasuresFromProfiles(columns: ColumnProfile[], rowCou
     .map((column) => column.name);
 }
 
+const summaryCache = new WeakMap<DataRow[], Map<number, DatasetSummary>>();
+
 export function summarizeDataset(rows: DataRow[], maxSample = 12): DatasetSummary {
+  const cached = summaryCache.get(rows)?.get(maxSample);
+  if (cached) return cached;
   const profiles = profileColumns(rows);
   const profileByName = new Map(profiles.map((profile) => [profile.name, profile]));
   const keys = profiles.map((profile) => profile.name);
@@ -133,7 +151,11 @@ export function summarizeDataset(rows: DataRow[], maxSample = 12): DatasetSummar
       } : {}),
     } satisfies ColumnSummary;
   });
-  return { rowCount: rows.length, columns, sample: rows.slice(0, maxSample) };
+  const summary = { rowCount: rows.length, columns, sample: rows.slice(0, maxSample) };
+  const bySample = summaryCache.get(rows) ?? new Map<number, DatasetSummary>();
+  bySample.set(maxSample, summary);
+  summaryCache.set(rows, bySample);
+  return summary;
 }
 
 export function formatNumber(value: number, options?: { currency?: boolean; compact?: boolean }): string {

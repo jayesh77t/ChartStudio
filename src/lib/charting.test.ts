@@ -13,6 +13,17 @@ describe("chart option engine", () => {
     expect(option.series).toBeDefined();
   });
 
+  it("sorts month labels from January to December", () => {
+    const monthly = [
+      { Month: "Mar 2024", Sales: 30 },
+      { Month: "Jan 2024", Sales: 10 },
+      { Month: "Dec 2024", Sales: 120 },
+      { Month: "Feb 2024", Sales: 20 },
+    ];
+    const option = buildChartOption(monthly, { id: "months", title: "Sales", kind: "line", xKey: "Month", yKey: "Sales", aggregation: "SUM", color: "#6c5ce7" });
+    expect(option.xAxis).toMatchObject({ data: ["Jan 2024", "Feb 2024", "Mar 2024", "Dec 2024"] });
+  });
+
   it("keeps empty datasets in an editable empty state", () => {
     expect(buildChartOption([], { id: "empty", title: "Empty", kind: "bar", xKey: "x", yKey: "y", aggregation: "SUM", color: "#6c5ce7" }).title).toBeDefined();
   });

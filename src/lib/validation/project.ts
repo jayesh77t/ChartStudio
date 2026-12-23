@@ -14,6 +14,8 @@ export const chartConfigSchema = z.object({
   color: z.string().regex(/^#[0-9a-f]{6}$/i),
   showLegend: z.boolean().optional(),
   showTooltip: z.boolean().optional(),
+  tooltipFormat: z.enum(["number", "percent", "both"]).optional(),
+  topN: z.number().int().min(1).max(100).optional(),
 });
 export const widgetSchema = z.discriminatedUnion("kind", [
   z.object({ id: z.string().max(100), kind: z.literal("chart"), chartId: z.string().max(100), wide: z.boolean().optional() }),
@@ -24,8 +26,9 @@ export const dashboardSchema = z.object({
   id: z.string().max(100),
   name: z.string().trim().min(1).max(100),
   widgets: z.array(widgetSchema).max(100),
-  theme: z.enum(["classic", "ocean", "forest", "sunset", "slate"]).optional(),
+  theme: z.enum(["classic", "ocean", "forest", "sunset", "slate", "berry", "mint", "sand", "lavender", "ember", "obsidian", "candy"]).optional(),
   slicers: z.array(z.string().max(100)).max(8).optional(),
+  slicerStyles: z.record(z.string().max(100), z.enum(["dropdown", "buttons", "list"])).optional(),
   filters: z.record(z.string().max(100), z.string().max(300)).optional(),
 });
 
@@ -66,6 +69,7 @@ export function validateProjectReferences(rows: DataRow[], charts: ChartSpec[], 
     if (dashboardIds.has(dashboard.id)) return "Dashboard IDs must be unique within a project.";
     dashboardIds.add(dashboard.id);
     if (dashboard.slicers?.some((column) => !columns.has(column))) return `Dashboard “${dashboard.name}” references a slicer column that is not in this dataset.`;
+    if (Object.keys(dashboard.slicerStyles ?? {}).some((column) => !columns.has(column))) return `Dashboard “${dashboard.name}” references a slicer column that is not in this dataset.`;
     if (Object.keys(dashboard.filters ?? {}).some((column) => !columns.has(column))) return `Dashboard “${dashboard.name}” references a filter column that is not in this dataset.`;
     for (const widget of dashboard.widgets) {
       if (widget.kind === "chart" && !chartIds.has(widget.chartId)) return `Dashboard “${dashboard.name}” contains a chart that is not in this project.`;

@@ -20,6 +20,8 @@ describe("KPI calculations", () => {
     expect(inferColumnType(rows, "Revenue")).toBe("number");
     expect(inferColumnType(rows, "Region")).toBe("category");
     expect(inferColumnType([{ survey_year: 2024 }, { survey_year: 2025 }], "survey_year")).toBe("date");
+    expect(inferColumnType([{ Month: "Jan 2024" }, { Month: "Feb 2024" }], "Month")).toBe("date");
+    expect(inferColumnType([{ Month: "Jan" }, { Month: "Feb" }], "Month")).toBe("category");
     const summary = summarizeDataset(rows);
     expect(summary.rowCount).toBe(rows.length);
     expect(summary.columns.find((column) => column.name === "Revenue")?.min).toBeGreaterThan(0);

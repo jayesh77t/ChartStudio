@@ -6,13 +6,13 @@ import Link from "next/link";
 import { ArrowDownToLine, ChevronDown, FileJson, Plus, Save, Sparkles } from "lucide-react";
 import type { ECharts } from "echarts";
 import { ChartView, downloadChartImage } from "@/components/chart-view";
-import { CHART_KINDS } from "@/lib/charting";
+import { CHART_KINDS, DEFAULT_PALETTE } from "@/lib/charting";
 import { downloadDashboardPdf, downloadTextFile } from "@/lib/export-data";
 import { useWorkspaceStore } from "@/lib/workspace-store";
 import { isIdentifierColumn, preferredAggregation, profileColumns, recommendedMeasuresFromProfiles } from "@/lib/kpi";
 import type { Aggregation, ChartKind, ChartSpec } from "@/lib/types";
 
-const palette = ["#6c5ce7", "#5c9de5", "#41af8a", "#f0a64e", "#e17892", "#8b75df", "#39aeb6", "#d58247", "#385ca8", "#9a6cc8", "#819442", "#d65d5d"];
+const palette = DEFAULT_PALETTE;
 const aggregations: Aggregation[] = ["SUM", "AVERAGE", "COUNT", "COUNT DISTINCT", "MIN", "MAX", "MEDIAN"];
 const primaryChartKinds: ChartKind[] = ["bar", "horizontalBar", "line", "area", "stackedBar", "stackedArea", "stepLine", "pie", "donut"];
 const additionalChartGroups: { label: string; kinds: ChartKind[] }[] = [
@@ -91,6 +91,8 @@ export function ChartEditor() {
             <label className="field-label">Group / series<select className="field-control" value={chart.seriesKey ?? ""} onChange={(event) => { update("seriesKey", event.target.value || undefined); if (event.target.value) update("showLegend", true); }}><option value="">No split</option>{categories.map((key) => <option key={key}>{key}</option>)}</select><span className="field-help">Split categories into a separate colored series and show a legend.</span></label>
             <label className="toggle-row"><input type="checkbox" checked={chart.showLegend ?? false} onChange={(event) => update("showLegend", event.target.checked)} /> Show legend</label>
             <label className="toggle-row"><input type="checkbox" checked={chart.showTooltip !== false} onChange={(event) => update("showTooltip", event.target.checked)} /> Show tooltips</label>
+            <label className="field-label">Show top<select className="field-control" value={chart.topN ? String(chart.topN) : ""} onChange={(event) => update("topN", event.target.value ? Number(event.target.value) : undefined)}><option value="">All categories</option><option value="3">Top 3</option><option value="5">Top 5</option><option value="10">Top 10</option><option value="20">Top 20</option></select><span className="field-help">Show only the largest categories by value. The rest are hidden.</span></label>
+            <label className="field-label">Tooltip value<select className="field-control" value={chart.tooltipFormat ?? (chart.kind === "pie" || chart.kind === "donut" || chart.kind === "funnel" || chart.kind === "treemap" ? "both" : "number")} onChange={(event) => update("tooltipFormat", event.target.value as ChartSpec["tooltipFormat"])}><option value="number">Whole number</option><option value="percent">Percentage</option><option value="both">Number and percentage</option></select><span className="field-help">Choose how values show in the chart tooltip.</span></label>
             <div className="field-label">Color palette<div className="color-swatches">{palette.map((color) => <button key={color} type="button" className={`swatch${chart.color === color ? " selected" : ""}`} style={{ background: color }} aria-label={`Choose ${color} chart color`} onClick={() => update("color", color)} />)}</div><span className="field-help">Choose a primary color. Series use a coordinated palette.</span></div>
             <button className="action-secondary" onClick={() => void downloadDashboardPdf(previewRef.current, chart.title)}><ArrowDownToLine size={13} /> Export as PDF</button>
           </div>

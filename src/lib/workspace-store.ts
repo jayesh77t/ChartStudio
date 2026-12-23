@@ -1,8 +1,9 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { loadWorkspaceDataset, removeWorkspaceDataset, saveWorkspaceDataset, workspaceStorage } from "./workspace-storage";
+import { withDateParts } from "./date-parts";
 import { isIdentifierColumn, preferredAggregation, profileColumns, recommendedMeasuresFromProfiles } from "./kpi";
-import type { Aggregation, ChartSpec, DashboardDefinition, DataRow, Widget } from "./types";
+import type { Aggregation, AiMessage, AiMode, ChartSpec, DashboardDefinition, DataRow, Widget } from "./types";
 
 const makeId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 let datasetSaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -27,8 +28,12 @@ interface WorkspaceState {
   dashboards: DashboardDefinition[];
   selectedDashboardId: string;
   hiddenColumns: string[];
+  aiMessages: AiMessage[];
+  aiMode: AiMode;
   history: DataRow[][];
   future: DataRow[][];
+  setAiMessages: (messages: AiMessage[]) => void;
+  setAiMode: (mode: AiMode) => void;
   setRows: (rows: DataRow[], fileName?: string) => void;
   setProjectName: (name: string) => void;
   setCloudProjectId: (id: string | null) => void;
@@ -52,7 +57,7 @@ interface WorkspaceState {
   createDashboard: (name: string) => string;
   selectDashboard: (id: string) => void;
   renameDashboard: (name: string) => void;
-  updateDashboard: (patch: Partial<Pick<DashboardDefinition, "name" | "theme" | "slicers" | "filters">>) => void;
+  updateDashboard: (patch: Partial<Pick<DashboardDefinition, "name" | "theme" | "slicers" | "slicerStyles" | "filters">>) => void;
   clearWorkspace: () => void;
 }
 
@@ -70,11 +75,15 @@ export const useWorkspaceStore = create<WorkspaceState>()(persist((set, get) => 
   dashboards: [],
   selectedDashboardId: "",
   hiddenColumns: [],
+  aiMessages: [],
+  aiMode: "charts",
   history: [],
   future: [],
+  setAiMessages: (aiMessages) => set({ aiMessages }),
+  setAiMode: (aiMode) => set({ aiMode }),
   setRows: (rows, fileName) => {
     const name = fileName ?? "Imported dataset";
-    set({ rows, fileName: name, projectName: name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "), cloudProjectId: null, charts: [], widgets: [], dashboards: [], selectedDashboardId: "", hiddenColumns: [], history: [], future: [] });
+    set({ rows: withDateParts(rows), fileName: name, projectName: name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "), cloudProjectId: null, charts: [], widgets: [], dashboards: [], selectedDashboardId: "", hiddenColumns: [], aiMessages: [], history: [], future: [] });
   },
   setProjectName: (projectName) => set({ projectName }),
   setCloudProjectId: (cloudProjectId) => set({ cloudProjectId }),
@@ -83,7 +92,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(persist((set, get) => 
     const id = selectedDashboardId ?? state.selectedDashboardId;
     const currentDashboards = dashboards?.length ? dashboards : [{ id, name, widgets }];
     const selected = currentDashboards.find((item) => item.id === id) ?? currentDashboards[0];
-    return { cloudProjectId, projectName: name, fileName, rows, charts, widgets: selected.widgets, dashboards: currentDashboards, selectedDashboardId: selected.id, history: [], future: [] };
+    return { cloudProjectId, projectName: name, fileName, rows: withDateParts(rows), charts, widgets: selected.widgets, dashboards: currentDashboards, selectedDashboardId: selected.id, aiMessages: [], history: [], future: [] };
   }),
   updateCell: (rowIndex, key, value) => set((state) => {
     if (!state.rows[rowIndex]) return state;
@@ -136,7 +145,9 @@ export const useWorkspaceStore = create<WorkspaceState>()(persist((set, get) => 
     return { charts: state.charts.filter((chart) => chart.id !== id), widgets, dashboards: state.dashboards.map((dashboard) => dashboard.id === state.selectedDashboardId ? { ...dashboard, widgets } : dashboard) };
   }),
   addWidget: (widget) => set((state) => {
-    const widgets = [...state.widgets, widget];
+    const widgets = widget.kind === "kpi"
+      ? (() => { const lastKpi = state.widgets.reduce((last, item, index) => item.kind === "kpi" ? index : last, -1) + 1; return [...state.widgets.slice(0, lastKpi), widget, ...state.widgets.slice(lastKpi)]; })()
+      : [...state.widgets, widget];
     return { widgets, dashboards: state.dashboards.map((dashboard) => dashboard.id === state.selectedDashboardId ? { ...dashboard, widgets } : dashboard) };
   }),
   removeWidget: (id) => set((state) => {
@@ -167,12 +178,12 @@ export const useWorkspaceStore = create<WorkspaceState>()(persist((set, get) => 
     const dashboards = state.dashboards.map((dashboard) => dashboard.id === state.selectedDashboardId ? { ...dashboard, ...patch } : dashboard);
     return { dashboards };
   }),
-  clearWorkspace: () => set({ rows: [], fileName: "", projectName: "", cloudProjectId: null, charts: [], widgets: [], dashboards: [], selectedDashboardId: "", hiddenColumns: [], history: [], future: [] }),
+  clearWorkspace: () => set({ rows: [], fileName: "", projectName: "", cloudProjectId: null, charts: [], widgets: [], dashboards: [], selectedDashboardId: "", hiddenColumns: [], aiMessages: [], history: [], future: [] }),
 }), {
   name: "chart-studio-workspace-v2",
   storage: createJSONStorage(() => workspaceStorage),
   skipHydration: true,
-  partialize: (state) => ({ fileName: state.fileName, projectName: state.projectName, cloudProjectId: state.cloudProjectId, charts: state.charts, widgets: state.widgets, dashboards: state.dashboards, selectedDashboardId: state.selectedDashboardId, hiddenColumns: state.hiddenColumns }) as WorkspaceState,
+  partialize: (state) => ({ fileName: state.fileName, projectName: state.projectName, cloudProjectId: state.cloudProjectId, charts: state.charts, widgets: state.widgets, dashboards: state.dashboards, selectedDashboardId: state.selectedDashboardId, hiddenColumns: state.hiddenColumns, aiMessages: state.aiMessages, aiMode: state.aiMode }) as WorkspaceState,
 }));
 
 useWorkspaceStore.subscribe((state, previous) => {
@@ -184,11 +195,11 @@ useWorkspaceStore.subscribe((state, previous) => {
 export async function hydrateWorkspace() {
   await useWorkspaceStore.persist.rehydrate();
   const current = useWorkspaceStore.getState();
-  const storedRows = await loadWorkspaceDataset();
+  const loadedRows = await loadWorkspaceDataset();
+  const storedRows = loadedRows ? withDateParts(loadedRows) : null;
   if (storedRows) {
     ignoreNextDatasetWrite = true;
     useWorkspaceStore.setState({ rows: storedRows });
-    await saveWorkspaceDataset(storedRows);
   } else if (current.rows.length) {
     await saveWorkspaceDataset(current.rows);
   }
